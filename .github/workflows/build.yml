@@ -58,9 +58,44 @@ jobs:
             target/aarch64-apple-darwin/release/Tetris \
             target/x86_64-apple-darwin/release/Tetris
 
-      - name: Package (Linux and macOS)
-        if: runner.os != 'Windows'
-        run: tar -czf ${{ matrix.archive }} -C target/release ${{ matrix.bin }}
+      - name: Make macOS app bundle
+        if: runner.os == 'macOS'
+        run: |
+          APP=Tetris.app
+          mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
+          cp target/release/Tetris $APP/Contents/MacOS/Tetris
+          cp assets/icon.icns $APP/Contents/Resources/icon.icns
+          cat > $APP/Contents/Info.plist <<'EOF'
+          codesign --force --deep --sign - $APP
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Tetris</string>
+            <key>CFBundleExecutable</key><string>Tetris</string>
+            <key>CFBundleIdentifier</key><string>com.andershirth.tetris</string>
+            <key>CFBundleIconFile</key><string>icon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>1.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: tar -czf tetris-macos.tar.gz Tetris.app
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p pkg/bin pkg/share/applications pkg/share/icons/hicolor/256x256/apps
+          cp target/release/Tetris pkg/bin/
+          cp assets/tetris.desktop pkg/share/applications/
+          cp assets/icon.png pkg/share/icons/hicolor/256x256/apps/tetris.png
+          cp assets/install.sh pkg/
+          chmod +x pkg/install.sh pkg/bin/Tetris
+          tar -czf tetris-linux.tar.gz -C pkg .
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
