@@ -2,8 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [ main ]       # change to master if that's your branch
-  workflow_dispatch:         # lets you start a build by hand from GitHub
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -11,17 +12,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04          # older Linux = runs on more distros
-            artifact: tetris-linux
-            file: target/release/Tetris
+          - os: ubuntu-22.04
+            name: linux
+            bin: Tetris
+            archive: tetris-linux.tar.gz
             rustflags: ""
           - os: windows-latest
-            artifact: tetris-windows
-            file: target/release/Tetris.exe
-            rustflags: "-C target-feature=+crt-static"   # no VC++ runtime needed
-          - os: macos-latest          # Apple Silicon; use macos-13 for Intel
-            artifact: tetris-macos
-            file: target/release/Tetris
+            name: windows
+            bin: Tetris.exe
+            archive: tetris-windows.zip
+            rustflags: "-C target-feature=+crt-static"
+          - os: macos-latest
+            name: macos
+            bin: Tetris
+            archive: tetris-macos.tar.gz
             rustflags: ""
 
     runs-on: ${{ matrix.os }}
@@ -40,10 +44,53 @@ jobs:
           sudo apt-get install -y pkg-config libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev
 
       - name: Build
+        if: runner.os != 'macOS'
         run: cargo build --release
 
-      - name: Save the executable
+      - name: Build (macOS universal)
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create -output target/release/Tetris \
+            target/aarch64-apple-darwin/release/Tetris \
+            target/x86_64-apple-darwin/release/Tetris
+
+      - name: Package (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: tar -czf ${{ matrix.archive }} -C target/release ${{ matrix.bin }}
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path target/release/${{ matrix.bin }} -DestinationPath ${{ matrix.archive }}
+
+      - name: Save the package
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.file }}
+          name: tetris-${{ matrix.name }}
+          path: ${{ matrix.archive }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}" dist/*
+          --repo "${{ github.repository }}"
+          --title "${{ github.ref_name }}"
+          --generate-notes
