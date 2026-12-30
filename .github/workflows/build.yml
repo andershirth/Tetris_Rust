@@ -1,0 +1,49 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]       # change to master if that's your branch
+  workflow_dispatch:         # lets you start a build by hand from GitHub
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04          # older Linux = runs on more distros
+            artifact: tetris-linux
+            file: target/release/Tetris
+            rustflags: ""
+          - os: windows-latest
+            artifact: tetris-windows
+            file: target/release/Tetris.exe
+            rustflags: "-C target-feature=+crt-static"   # no VC++ runtime needed
+          - os: macos-latest          # Apple Silicon; use macos-13 for Intel
+            artifact: tetris-macos
+            file: target/release/Tetris
+            rustflags: ""
+
+    runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Save the executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.file }}
