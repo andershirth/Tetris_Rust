@@ -17,3 +17,5 @@ All versions: [Releases](https://github.com/andershirth/Tetris_Rust/releases)
 - **Windows:** unzip and run `Tetris.exe`.
 - **macOS:** unzip, move `Tetris.app` to Applications, and right-click, Open the first time (the app is unsigned).
 - **Linux:** extract, then run `./install.sh` in a terminal. Or run `bin/Tetris` directly without installing.
+
+For **Windows** and **macOS** you might have to allow the application in system settings.

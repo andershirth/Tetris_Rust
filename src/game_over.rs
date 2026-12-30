@@ -31,7 +31,7 @@ impl GameOver {
             1.0, 0.);
         let c_score = get_text_center(score.to_string(), None, self.sub_title_size, 
             1.0, 0.);
-        let c_score_text = get_text_center(score_text, None, self.text_size, 
+        let c_score_text = get_text_center(score_text, None, self.sub_title_size, 
             1.0, 0.);
         let c_restart = get_text_center(restart, None, self.sub_title_size, 
             1.0, 0.);
@@ -48,7 +48,7 @@ impl GameOver {
         draw_text(score_text, 
             screen_width() / 2. - c_score_text.x, 
             screen_height() * 0.4 - c_score_text.y, 
-            self.text_size as f32, 
+            self.sub_title_size as f32, 
             YELLOW);
 
         draw_text(score.to_string(), 
